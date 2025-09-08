@@ -1,0 +1,964 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clase 19 - Generación Energía Eléctrica</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+      MathJax = {
+        tex: {
+          inlineMath: [['$', '$'], ['\\(', '\\)']],
+          displayMath: [['$$', '$$'], ['\\[', '\\]']],
+          processEscapes: true
+        },
+        svg: {
+          fontCache: 'global'
+        },
+        chtml: {
+          displayAlign: 'left'
+        }
+      };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #4f46e5; --primary-dark: #4338ca; --primary-light: #eef2ff;
+            --secondary-color: #64748b; --success-color: #10b981; --success-light: #ecfdf5;
+            --danger-color: #ef4444; --danger-light: #fef2f2; --warning-color: #f59e0b;
+            --light-bg: #f1f5f9; --border-color: #cbd5e1; --text-color: #1e293b;
+            --white: #ffffff; --progress-color-start: #4f46e5; --progress-color-end: #10b981;
+        }
+        @keyframes moveGradient { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        body {
+            font-family: 'Inter', sans-serif; display: flex; justify-content: center;
+            align-items: flex-start; min-height: 100vh;
+            background: linear-gradient(-45deg, #6d28d9, #4f46e5, #d946ef, #10b981);
+            background-size: 400% 400%; animation: moveGradient 20s ease infinite;
+            margin: 0; padding: 2em 1em;
+        }
+        .main-wrapper { width: 100%; max-width: 900px; position: relative; }
+        .card { background: var(--white); padding: 2.5em; border-radius: 16px; box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15); animation: fadeIn 0.5s ease-out; }
+        .hidden { display: none; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideDownFade { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        #category-selection-screen h2 { font-size: 2em; color: var(--primary-color); text-align: center; margin-top: 0; margin-bottom: 0.5em; }
+        #category-selection-screen .subtitle { text-align: center; color: var(--secondary-color); margin-bottom: 2em; font-size: 1.1em; max-width: 600px; margin-left: auto; margin-right: auto; line-height: 1.6; }
+        #category-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5em; margin-bottom: 2.5em; }
+        .category-item { background-color: var(--white); border: 2px solid var(--border-color); border-radius: 12px; padding: 1.5em; cursor: pointer; transition: all 0.3s ease; position: relative; overflow: hidden; }
+        .category-item:hover:not(.completed) { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(79,70,229,0.1); border-color: var(--primary-color); }
+        .category-item h3 { margin: 0 0 0.5em 0; color: var(--primary-dark); font-size: 1.25em; }
+        .category-item p { margin: 0; color: var(--secondary-color); font-size: 0.95em; line-height: 1.5; }
+        .category-item.completed { border-color: var(--success-color); background-color: var(--success-light); cursor: default; }
+        .category-item.completed:hover { transform: none; box-shadow: none; }
+        .category-item.completed::before { content: '✔'; font-weight: bold; position: absolute; top: 1em; right: 1.2em; color: var(--success-color); font-size: 1.5em; }
+        .category-item .progress-info { margin-top: 1em; font-weight: bold; color: var(--success-color); }
+        #overall-progress-container { margin-top: 2em; text-align: center; border-top: 1px solid var(--border-color); padding-top: 2em;}
+        #overall-progress-container h3 { margin: 0 0 0.5em 0; color: var(--text-color); }
+        #overall-score { font-size: 1.2em; color: var(--secondary-color); }
+        #show-final-results-btn { padding: 12px 30px; font-size: 1em; font-weight: bold; color: var(--white); background-color: var(--success-color); border: none; border-radius: 10px; cursor: pointer; transition: all 0.3s; margin-top: 1em; }
+        #show-final-results-btn:hover { background-color: #059669; }
+
+        /* --- New Summary Card Styles --- */
+        #summary-container h2 { font-size: 1.8em; margin-top: 0; margin-bottom: 0.2em; color: var(--primary-color); }
+        #summary-container .subtitle { color: var(--secondary-color); margin-top: 0; margin-bottom: 2em; }
+        .summary-section { margin-bottom: 2.5em; }
+        .summary-section h3 { font-size: 1.2em; font-weight: 700; color: var(--text-color); margin-bottom: 1em; padding-bottom: 0.5em; border-bottom: 2px solid var(--primary-light); display: flex; align-items: center; gap: 0.75em; }
+        .summary-key-concepts { line-height: 1.7; color: #374151; }
+        .summary-key-concepts p, .summary-key-concepts ul, .summary-key-concepts ol { margin-bottom: 1em; }
+        .summary-key-concepts ul, .summary-key-concepts ol { padding-left: 20px; }
+        .summary-key-concepts strong { color: var(--primary-dark); }
+        .summary-key-concepts mjx-container[display="true"] { background-color: rgba(79, 70, 229, 0.05); padding: 1em; border-radius: 8px; margin: 1em 0; }
+        .summary-tips-list { list-style: none; padding: 0; }
+        .summary-tips-list li { display: flex; align-items: flex-start; gap: 1em; margin-bottom: 1em; background-color: var(--primary-light); padding: 1em; border-radius: 8px; }
+        .summary-tips-list li::before { content: '💡'; font-size: 1.2em; line-height: 1.5; }
+        #summary-continue-btn { padding: 12px 30px; font-size: 1em; font-weight: bold; color: var(--white); background-color: var(--primary-color); border: none; border-radius: 10px; cursor: pointer; transition: all 0.2s; display: block; width: 100%; }
+        #summary-continue-btn:hover { background-color: var(--primary-dark); transform: scale(1.02); }
+
+        /* --- Main Quiz & Final Screen Styles --- */
+        #quiz-header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5em; }
+        #problem-header { color: var(--text-color); font-weight: 600; font-size: 1.1em; }
+        #score-counter { color: var(--success-color); font-weight: 600; font-size: 1em; background-color: var(--success-light); padding: 5px 10px; border-radius: 8px; }
+        #progress-container { width: 100%; background-color: #e2e8f0; border-radius: 10px; margin-bottom: 1.5em; height: 12px; overflow: hidden; }
+        #progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, var(--progress-color-start), var(--progress-color-end)); border-radius: 10px; transition: width 0.6s cubic-bezier(0.4, 0.0, 0.2, 1); }
+        #question-container { font-size: 1.15em; line-height: 1.7; margin: 1em 0; color: var(--text-color); text-align: justify; }
+        #question-container table { width: 100%; border-collapse: collapse; margin: 1em 0; }
+        #question-container th, #question-container td { border: 1px solid var(--border-color); padding: 12px; text-align: center; }
+        #question-container th { background-color: var(--light-bg); font-weight: 600; }
+        #graph-container, .option-graph-canvas-container { width: 100%; max-width: 450px; margin: 1.5em auto; border-radius: 8px; overflow: hidden; }
+        #graph-container svg, #graph-container img, .option-graph-canvas-container svg, .option-graph-canvas-container img {max-width: 100%; height: auto; display: block; margin: 0 auto; background: white; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color);}
+        #options-container { margin-top: 1.5em; display: flex; flex-direction: column; gap: 0.75em; }
+        .option-button { display: flex; align-items: center; gap: 1em; width: 100%; padding: 14px 18px; font-size: 1.05em; text-align: left; background-color: var(--white); border: 2px solid var(--border-color); border-radius: 12px; cursor: pointer; transition: all 0.2s ease-in-out; }
+        .option-button:hover:not(.disabled) { border-color: var(--primary-color); transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .option-button .label { font-weight: bold; color: var(--primary-color); }
+        .option-button .value { flex-grow: 1; }
+        .option-button.correct { border-color: var(--success-color); background-color: var(--success-light); }
+        .option-button.correct .label { color: var(--success-color); }
+        .option-button.incorrect { border-color: var(--danger-color); background-color: var(--danger-light); }
+        .option-button.incorrect .label { color: var(--danger-color); }
+        .option-button.disabled { cursor: not-allowed; }
+        .options-grid-with-graphs { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
+        .option-block-graph { padding: 1em; border: 2px solid var(--border-color); border-radius: 12px; cursor: pointer; transition: all 0.2s ease-in-out; background-color: var(--white); }
+        .option-block-graph:hover:not(.disabled) { border-color: var(--primary-color); transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .option-block-graph.correct { border-color: var(--success-color)!important; background-color: var(--success-light); }
+        .option-block-graph.incorrect { border-color: var(--danger-color)!important; background-color: var(--danger-light); }
+        .option-block-graph .label { font-size: 1.2em; font-weight: bold; margin-bottom: 0.5em; color: var(--primary-color); }
+        #feedback-container { margin-top: 1.5em; padding: 1.2em; border-radius: 12px; display: none; animation: slideDownFade 0.4s ease-out; line-height: 1.7; text-align: justify; }
+        #feedback-container.correct { background-color: var(--success-light); border-left: 5px solid var(--success-color); }
+        #feedback-container.incorrect { background-color: var(--danger-light); border-left: 5px solid var(--danger-color); }
+        #feedback-title { display: flex; align-items: center; font-size: 1.2em; font-weight: 700; margin-bottom: 0.5em; }
+        #feedback-title svg { width: 24px; height: 24px; margin-right: 8px; }
+        #feedback-container.correct #feedback-title { color: var(--success-color); }
+        #feedback-container.incorrect #feedback-title { color: var(--danger-color); }
+        #navigation-container { display: flex; justify-content: flex-end; margin-top: 2em; }
+        #next-button, .nav-btn { padding: 12px 30px; font-size: 1em; font-weight: bold; color: var(--white); background-color: var(--primary-color); border: none; border-radius: 10px; cursor: pointer; transition: all 0.3s; }
+        #next-button { visibility: hidden; opacity: 0; }
+        #next-button.visible { visibility: visible; opacity: 1; }
+        #next-button:hover, .nav-btn:hover { background-color: var(--primary-dark); }
+        #final-screen { text-align: center; animation: fadeIn 0.5s ease-out; }
+        #final-screen h2 { font-size: 2.2em; color: var(--primary-color); font-weight: 700; }
+        #final-screen p { font-size: 1.2em; }
+        .highlight { color: var(--primary-color); font-weight: 700; }
+        @media (max-width: 680px) { .options-grid-with-graphs { grid-template-columns: 1fr; } #category-list { grid-template-columns: 1fr; }}
+    </style>
+</head>
+<body>
+    <div class="main-wrapper">
+        <div id="category-selection-screen" class="card">
+            <h2>Clase 19 - Generación Energía Eléctrica</h2>
+            <p class="subtitle">Selecciona un tema para comenzar. Cada sección se enfoca en una habilidad clave. ¡Completa todas las secciones para demostrar tu maestría!</p>
+            <ul id="category-list"></ul>
+            <div id="overall-progress-container" class="hidden">
+                <h3>Progreso General</h3>
+                <p id="overall-score"></p>
+                <button id="show-final-results-btn" class="nav-btn hidden">Ver Resumen Final</button>
+            </div>
+        </div>
+
+        <div id="quiz-wrapper" class="hidden">
+            <div id="summary-container" class="card hidden">
+                <h2 id="summary-title"></h2>
+                <p class="subtitle">Prepárate para la siguiente sección.</p>
+
+                <div class="summary-section">
+                    <h3>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-book-open" style="color: var(--primary-dark);"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                      Conceptos Clave y Fórmulas
+                    </h3>
+                    <div id="summary-key-concepts" class="summary-key-concepts"></div>
+                </div>
+                
+                <div class="summary-section">
+                    <h3>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-zap" style="color: var(--warning-color);"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                      Consejos para esta Sección
+                    </h3>
+                    <ul id="summary-tips-list" class="summary-tips-list"></ul>
+                </div>
+                
+                <button id="summary-continue-btn">Comenzar Problemas</button>
+            </div>
+
+            <div id="quiz-container" class="hidden card">
+                <div id="progress-container"><div id="progress-bar"></div></div>
+                <div id="quiz-header-bar">
+                    <div id="problem-header"></div>
+                    <div id="score-counter"></div>
+                </div>
+                <div id="question-container"></div>
+                <div id="graph-container"></div>
+                <div id="options-container"></div>
+                <div id="feedback-container"></div>
+                <div id="navigation-container"><button id="next-button">Siguiente →</button></div>
+            </div>
+
+            <div id="final-screen" class="hidden card">
+                <h2 id="final-title"></h2>
+                <p id="final-message"></p>
+                <p id="final-score" style="font-size: 2.5em; font-weight: bold; margin: 0.5em 0;"></p>
+                <p id="final-percentage" style="font-size: 1.5em;"></p>
+                <button id="back-to-menu-btn" class="nav-btn">Volver al Menú</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    function renderMath() {
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        setTimeout(() => window.MathJax.typesetPromise(), 0);
+      }
+    }
+
+    function renderDiagram(diagram) {
+        if (!diagram) return '';
+        if (diagram.type === 'raster') {
+            return `<img src="${diagram.src}" alt="Diagrama" style="max-width: 100%; height: auto; display: block; margin: 0 auto; background: white; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1;" />`;
+        }
+        return '';
+    }
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        const icons = {
+            check: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"></path></svg>`,
+            x: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
+        };
+        const summaries = {
+  "ai-cat-1757276341357-0": {
+    "title": "Principios Fundamentales de Electricidad y Magnetismo",
+    "key_concepts_html": "Esta sección profundiza en los fundamentos de la <strong>electricidad y el magnetismo</strong> esenciales para entender cómo se genera la energía eléctrica.<p>Los puntos clave incluyen:</p><ul><li>El <strong>generador eléctrico</strong>: Dispositivo que convierte la energía mecánica en eléctrica, basándose en la <strong>inducción electromagnética</strong>.</li><li>La <strong>Ley de Inducción de Faraday</strong>: Establece que un cambio en el <strong>flujo magnético</strong> (\\(\\Phi_B\\)) a través de un circuito induce una fuerza electromotriz (FEM) y, por ende, una corriente. La rapidez de este cambio (\\(\\frac{d\\Phi_B}{dt}\\)) determina la magnitud de la FEM inducida (\\(\\mathcal{E} = -N \\frac{d\\Phi_B}{dt}\\)).</li><li>El <strong>movimiento relativo</strong> entre un conductor (como una bobina) y un imán es crucial para generar corriente inducida.</li><li>La mayoría de las centrales de generación producen <strong>corriente alterna (CA)</strong>, ya que es más eficiente para la transmisión a largas distancias y facilita el uso de transformadores.</li></ul>",
+    "tips": [
+      "Presta atención a los detalles en los enunciados y diagramas.",
+      "Recuerda revisar las fórmulas y conceptos clave relacionados antes de empezar.",
+      "Usa la explicación para entender tus errores y reforzar tu aprendizaje.",
+      "¡Mucha suerte en esta sección!"
+    ]
+  },
+  "ai-cat-1757276341357-1": {
+    "title": "Fuentes de Energía y Métodos de Generación",
+    "key_concepts_html": "Esta sección explora las diversas <strong>fuentes de energía</strong> y los <strong>métodos de generación</strong> de electricidad.<p>Conceptos fundamentales:</p><ul><li><strong>Fuentes renovables</strong>: Como la hidroeléctrica y la eólica, utilizan recursos que se reponen naturalmente.</li><li><strong>Fuentes no renovables</strong>: Como los combustibles fósiles (carbón, gas natural, petróleo) y la energía nuclear, utilizan recursos finitos.</li><li><strong>Centrales térmicas</strong>: Aquellas que producen calor para generar vapor que impulsa turbinas. Esto incluye las <strong>nucleares</strong> (por <strong>fisión nuclear</strong>) y las <strong>termoeléctricas convencionales</strong> (por combustión de fósiles).</li><li><strong>Centrales fotovoltaicas</strong>: Convierten directamente la luz solar en electricidad a través del <strong>efecto fotovoltaico</strong> en materiales <strong>semiconductores</strong> (como el silicio), sin necesidad de generadores electromecánicos.</li><li>La <strong>inducción electromagnética</strong> es el principio de funcionamiento de la mayoría de las centrales (nucleares, eólicas, hidroeléctricas, termoeléctricas) que utilizan turbinas y generadores. Las fotovoltaicas son una excepción.</li></ul>",
+    "tips": [
+      "Presta atención a los detalles en los enunciados y diagramas.",
+      "Recuerda revisar las fórmulas y conceptos clave relacionados antes de empezar.",
+      "Usa la explicación para entender tus errores y reforzar tu aprendizaje.",
+      "¡Mucha suerte en esta sección!"
+    ]
+  },
+  "ai-cat-1757276341357-2": {
+    "title": "Análisis e Interpretación de Sistemas Energéticos",
+    "key_concepts_html": "Esta sección se enfoca en la <strong>interpretación de datos</strong> y la <strong>comprensión experimental</strong> en el contexto de los sistemas energéticos.<p>Se abordan habilidades como:</p><ul><li><strong>Análisis de porcentajes</strong>: Calcular la proporción de generación de energía a partir de datos (ej. un gráfico circular) para identificar contribuciones de diferentes fuentes (renovables vs. no renovables).</li><li><strong>Identificación de variables en un estudio científico</strong>:<ul><li><strong>Variable independiente</strong>: La que se manipula o cambia intencionalmente (la 'causa').</li><li><strong>Variable dependiente</strong>: La que se observa y mide, y que cambia como resultado de la manipulación de la variable independiente (el 'efecto').</li><li><strong>Variable controlada</strong>: Aquella que se mantiene constante para asegurar que los resultados se deben únicamente a la variable independiente y no a otros factores.</li></ul></li></ul><p>Estas habilidades son cruciales para evaluar la sostenibilidad y el impacto de distintas tecnologías energéticas.</p>",
+    "tips": [
+      "Presta atención a los detalles en los enunciados y diagramas.",
+      "Recuerda revisar las fórmulas y conceptos clave relacionados antes de empezar.",
+      "Usa la explicación para entender tus errores y reforzar tu aprendizaje.",
+      "¡Mucha suerte en esta sección!"
+    ]
+  },
+  "ai-cat-1757276341357-3": {
+    "title": "Análisis Cuantitativo Avanzado de Energía",
+    "key_concepts_html": "Esta sección presenta un <strong>problema cuantitativo avanzado</strong> que integra múltiples conceptos para resolver un escenario energético del mundo real.<p>Para abordar este tipo de problema, es fundamental:</p><ul><li>Comprender la relación entre <strong>potencia</strong> (\\(P\\)), <strong>energía</strong> (\\(E\\)) y <strong>tiempo</strong> (\\(t\\)): \\(E = P \\times t\\).</li><li>Aplicar el concepto de <strong>eficiencia</strong> (\\(\\eta\\)): La fracción de energía de entrada que se convierte en energía útil de salida. Por ejemplo, la energía generada por un panel solar es la energía incidente multiplicada por su eficiencia.</li><li>Realizar <strong>conversiones de unidades</strong> de manera precisa (ej. \\(\\text{W/m}^2\\), \\(\\text{Wh}\\), \\(\\text{MWh}\\), \\(\\text{GWh}\\), \\(\\text{m}^2\\), \\(\\text{km}^2\\)). Recordar que \\(1 \\text{ GW} = 10^3 \\text{ MW} = 10^6 \\text{ kW} = 10^9 \\text{ W}\\).</li><li>Estructurar el problema en pasos lógicos, calculando primero la energía producida por unidad de área y tiempo, luego la energía total necesaria y finalmente el área requerida.</li></ul><p>Este ejercicio evalúa la capacidad de aplicar conocimientos teóricos a cálculos prácticos en ingeniería energética.</p>",
+    "tips": [
+      "Presta atención a los detalles en los enunciados y diagramas.",
+      "Recuerda revisar las fórmulas y conceptos clave relacionados antes de empezar.",
+      "Usa la explicación para entender tus errores y reforzar tu aprendizaje.",
+      "¡Mucha suerte en esta sección!"
+    ]
+  }
+};
+        const allProblemsData = [
+  {
+    "text": "¿Cuál es el aparato que permite la transformación de energía mecánica en energía eléctrica en una central de generación?",
+    "options": [
+      {
+        "text": "Pila eléctrica"
+      },
+      {
+        "text": "Conmutador"
+      },
+      {
+        "text": "Transformador"
+      },
+      {
+        "text": "Generador"
+      }
+    ],
+    "correct": 3,
+    "explanation": "Un generador eléctrico es el dispositivo clave que convierte la energía mecánica (producida por turbinas, viento, agua, etc.) en energía eléctrica, basándose en el principio de la inducción electromagnética.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "3",
+    "internalId": "q-1757276341357-0.05431899568347043",
+    "id": "q-ai-cat-1757276341357-0-0"
+  },
+  {
+    "text": "El proceso de conversión de energía mecánica en energía eléctrica en una central de generación se basa en la inducción electromagnética, lo cual fue descubierto por:",
+    "options": [
+      {
+        "text": "Alessandro Volta"
+      },
+      {
+        "text": "Michael Faraday"
+      },
+      {
+        "text": "Hans Oersted"
+      },
+      {
+        "text": "James Joule"
+      }
+    ],
+    "correct": 1,
+    "explanation": "Michael Faraday fue quien descubrió el principio de la inducción electromagnética en 1831, demostrando cómo un campo magnético variable puede inducir una corriente eléctrica en un conductor.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "4",
+    "internalId": "q-1757276341357-0.40946044927862324",
+    "id": "q-ai-cat-1757276341357-0-1"
+  },
+  {
+    "text": "¿Qué probó en el área del magnetismo el experimento de Faraday?",
+    "options": [
+      {
+        "text": "Que se podía obtener corriente eléctrica haciendo que un imán tuviera movimiento relativo en el interior de una bobina o solenoide."
+      },
+      {
+        "text": "El experimento de Faraday confirma que toda corriente eléctrica produce un campo magnético."
+      },
+      {
+        "text": "La tierra es esférica."
+      },
+      {
+        "text": "El mar produce que la tierra sea un gran imán."
+      },
+      {
+        "text": "No se puede generar corriente eléctrica con una bobina."
+      }
+    ],
+    "correct": 0,
+    "explanation": "El experimento de Faraday demostró que un cambio en el flujo magnético a través de un circuito cerrado induce una fuerza electromotriz (FEM) y, por lo tanto, una corriente eléctrica, lo que ocurre con el movimiento relativo entre un imán y una bobina.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "11",
+    "internalId": "q-1757276341357-0.15414160668980526",
+    "id": "q-ai-cat-1757276341357-0-2"
+  },
+  {
+    "text": "La corriente inducida depende de:",
+    "options": [
+      {
+        "text": "La temperatura con que se modifica el flujo magnético."
+      },
+      {
+        "text": "La rapidez con que se modifica el flujo magnético."
+      },
+      {
+        "text": "El tiempo con que se modifica el flujo magnético."
+      },
+      {
+        "text": "Las corrientes presentes que modifica el flujo magnético."
+      },
+      {
+        "text": "El tamaño del conductor."
+      }
+    ],
+    "correct": 1,
+    "explanation": "Según la Ley de Inducción de Faraday, la magnitud de la fuerza electromotriz (FEM) inducida es directamente proporcional a la rapidez con la que cambia el flujo magnético (\\(\\Phi_B\\)) a través del circuito, expresado como \\(\\mathcal{E} = -N \\frac{d\\Phi_B}{dt}\\).",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "12",
+    "internalId": "q-1757276341357-0.8590509173943429",
+    "id": "q-ai-cat-1757276341357-0-3"
+  },
+  {
+    "text": "En la figura original se muestra una ampolleta conectada a un embobinado el cual está junto a un imán ¿Cuál de las siguientes acciones generará una corriente eléctrica en la ampolleta? I. Acercar el embobinado al imán, dejando el imán en reposo. II. Rotar el imán, dejando el embobinado en reposo. III. Acercar el imán al embobinado, dejando el embobinado en reposo.",
+    "options": [
+      {
+        "text": "Solo I"
+      },
+      {
+        "text": "Solo II"
+      },
+      {
+        "text": "Solo I y III"
+      },
+      {
+        "text": "I, II y III"
+      }
+    ],
+    "correct": 3,
+    "explanation": "La inducción electromagnética requiere un cambio en el flujo magnético a través de la bobina. Este cambio puede ser logrado por el movimiento relativo entre el imán y la bobina (I y III) o por un cambio en la orientación del campo magnético respecto a la bobina, como al rotar el imán (II), lo que altera el flujo magnético.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "7",
+    "internalId": "q-1757276341357-0.22191935813880648",
+    "diagram": {
+      "type": "raster",
+      "src": "images/1757277910029-jg58o7f79qa-Screenshot_20250907_174430.png",
+      "filename": "Screenshot_20250907_174430.png"
+    },
+    "id": "q-ai-cat-1757276341357-0-4"
+  },
+  {
+    "text": "¿Qué tipo de corriente se produce en una central de generación?",
+    "options": [
+      {
+        "text": "Corriente continua"
+      },
+      {
+        "text": "Corriente semi-continua"
+      },
+      {
+        "text": "Corriente alterna"
+      },
+      {
+        "text": "Corriente química"
+      }
+    ],
+    "correct": 2,
+    "explanation": "La mayoría de las centrales de generación eléctrica producen corriente alterna (CA) porque es más eficiente para la transmisión a largas distancias, permitiendo el uso de transformadores para modificar el voltaje.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "9",
+    "internalId": "q-1757276341357-0.023446348617832347",
+    "id": "q-ai-cat-1757276341357-0-5"
+  },
+  {
+    "text": "¿Cuáles de las siguientes tecnologías es considerada una fuente renovable de energía? I. Central Hidroeléctricas II. Central Eólica III. Central Termoeléctrica",
+    "options": [
+      {
+        "text": "Solo I"
+      },
+      {
+        "text": "Solo II"
+      },
+      {
+        "text": "Solo I y II"
+      },
+      {
+        "text": "Solo I, II y III"
+      }
+    ],
+    "correct": 2,
+    "explanation": "Las centrales hidroeléctricas (energía del agua) y eólicas (energía del viento) utilizan recursos naturales que se reponen constantemente, por lo que son fuentes renovables. Las centrales termoeléctricas suelen quemar combustibles fósiles, que no son renovables.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "14",
+    "internalId": "q-1757276341357-0.30389681132004254",
+    "id": "q-ai-cat-1757276341357-1-0"
+  },
+  {
+    "text": "¿Cuál de las siguientes centrales de generación son térmicas? I. Nuclear II. Fotovoltaica III. Termoeléctrica convencional",
+    "options": [
+      {
+        "text": "Solo I"
+      },
+      {
+        "text": "Solo II"
+      },
+      {
+        "text": "Solo I y II"
+      },
+      {
+        "text": "Solo I y III"
+      }
+    ],
+    "correct": 3,
+    "explanation": "Las centrales térmicas utilizan el calor para producir vapor, que luego mueve una turbina. Esto incluye las centrales nucleares (fisión nuclear) y las termoeléctricas convencionales (combustión de fósiles). Las fotovoltaicas convierten la luz directamente en electricidad sin calor intermedio.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "2",
+    "internalId": "q-1757276341357-0.5383191767159909",
+    "id": "q-ai-cat-1757276341357-1-1"
+  },
+  {
+    "text": "El calor generado en una central nuclear proviene del proceso de:",
+    "options": [
+      {
+        "text": "Combustión"
+      },
+      {
+        "text": "Fusión nuclear"
+      },
+      {
+        "text": "Fisión nuclear"
+      },
+      {
+        "text": "Convección"
+      }
+    ],
+    "correct": 2,
+    "explanation": "Las centrales nucleares obtienen energía del proceso de fisión nuclear, donde núcleos atómicos pesados (como el uranio) se dividen en núcleos más pequeños, liberando una enorme cantidad de energía en forma de calor.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "8",
+    "internalId": "q-1757276341357-0.027054896623859404",
+    "id": "q-ai-cat-1757276341357-1-2"
+  },
+  {
+    "text": "¿Cuál de las siguientes centrales de generación no requiere de un generador para producir una diferencia de potencial eléctrico?",
+    "options": [
+      {
+        "text": "Nuclear"
+      },
+      {
+        "text": "Fotovoltaica"
+      },
+      {
+        "text": "Eólica"
+      },
+      {
+        "text": "Termoeléctrica"
+      },
+      {
+        "text": "Mareomotriz"
+      }
+    ],
+    "correct": 1,
+    "explanation": "Las centrales fotovoltaicas utilizan paneles solares que convierten directamente la luz solar en electricidad mediante el efecto fotovoltaico en materiales semiconductores, sin necesidad de partes móviles ni generadores electromecánicos. Las otras opciones utilizan el movimiento de turbinas para accionar un generador.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "1",
+    "internalId": "q-1757276341357-0.9290437270657378",
+    "id": "q-ai-cat-1757276341357-1-3"
+  },
+  {
+    "text": "¿Qué tipo de material se utiliza en la construcción de las celdas solares?",
+    "options": [
+      {
+        "text": "Semiconductor"
+      },
+      {
+        "text": "Conductor"
+      },
+      {
+        "text": "Aislante"
+      },
+      {
+        "text": "Ferromagnético"
+      }
+    ],
+    "correct": 0,
+    "explanation": "Las celdas solares se fabrican principalmente con materiales semiconductores, como el silicio, que tienen propiedades eléctricas intermedias entre conductores y aislantes, permitiendo el efecto fotovoltaico.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "5",
+    "internalId": "q-1757276341357-0.9433337732916075",
+    "id": "q-ai-cat-1757276341357-1-4"
+  },
+  {
+    "text": "Cuál de las siguientes formas de producir energía eléctrica utilizan la inducción electromagnética. I. La energía Nuclear. II. La energía Solar. III. La energía eólica.",
+    "options": [
+      {
+        "text": "Sólo I."
+      },
+      {
+        "text": "Sólo II."
+      },
+      {
+        "text": "Sólo II y III."
+      },
+      {
+        "text": "Sólo I y III."
+      },
+      {
+        "text": "Todas las anteriores"
+      }
+    ],
+    "correct": 3,
+    "explanation": "La energía nuclear y la eólica utilizan turbinas para mover generadores, que operan bajo el principio de inducción electromagnética. La energía solar (fotovoltaica) convierte la luz directamente en electricidad sin inducción electromagnética.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "13",
+    "internalId": "q-1757276341357-0.24259871336308414",
+    "id": "q-ai-cat-1757276341357-1-5"
+  },
+  {
+    "text": "Durante el año 2020 el porcentaje de producción de energía eléctrica en Chile por tipo de tecnología está dada por una figura (gráfico circular). ¿Cuál es el porcentaje de generación mediante energías NO renovables? *Datos del gráfico omitido: Derivados del Petróleo 11,9\\%; Carbón 18,7\\%; Gas Natural 18,5\\%*.",
+    "options": [
+      {
+        "text": "30,6%"
+      },
+      {
+        "text": "50,97%"
+      },
+      {
+        "text": "49,1%"
+      },
+      {
+        "text": "50,8%"
+      }
+    ],
+    "correct": 2,
+    "explanation": "Las energías no renovables mencionadas son Derivados del Petróleo (\\(11,9\\%\\)), Carbón (\\(18,7\\%\\)) y Gas Natural (\\(18,5\\%\\)). Sumando estos porcentajes: \\(11,9\\% + 18,7\\% + 18,5\\% = 49,1\\%\\).",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "6",
+    "internalId": "q-1757276341357-0.5516909206323035",
+    "diagram": {
+      "type": "raster",
+      "src": "images/1757277910029-k2l0uts9pe-Screenshot_20250907_174315.png",
+      "filename": "Screenshot_20250907_174315.png"
+    },
+    "id": "q-ai-cat-1757276341357-2-0"
+  },
+  {
+    "text": "Se desea estudiar la disminución en la liberación de gases de efecto invernaderos en los vehículos de combustión interna mediante la mezcla de combustibles fósiles con etanol. Para esto se realizan diferentes mezclas, cada una con un porcentaje de gasolina y etanol específico. ¿Cuál es una correcta elección de variables para este estudio?",
+    "options": [
+      {
+        "text": "Cantidad de etanol como variable dependiente, cantidad de gasolina como variable independiente y cilindrada del vehículo como variable controlada."
+      },
+      {
+        "text": "Cantidad de etanol como variable dependiente, emisión de CO2 como variable independiente y cilindrada del vehículo como variable controlada."
+      },
+      {
+        "text": "Emisión de CO2 como variable dependiente, cantidad de etanol como variable independiente y tipo de motor como variable controlada."
+      },
+      {
+        "text": "Cantidad de etanol como variable independiente, emisión de CO2 como variable dependiente y cantidad de gasolina como variable controlada."
+      }
+    ],
+    "correct": 2,
+    "explanation": "En este estudio, se manipula la cantidad de etanol (variable independiente) para observar su efecto en la emisión de \\( \\text{CO}_2 \\) (variable dependiente). El tipo de motor debe mantenerse constante (variable controlada) para asegurar que los cambios en las emisiones se deban únicamente a la variación del etanol.",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "15",
+    "internalId": "q-1757276341357-0.7980328053288208",
+    "id": "q-ai-cat-1757276341357-2-1"
+  },
+  {
+    "text": "A la Tierra le llega proveniente del Sol una energía promedio por unidad de tiempo y área de \\(1000 \\text{ [W/m}^2\\text{]}\\). Además, la eficiencia de un panel solar en promedio es del \\(20\\%\\) y produce energía solo durante \\(10\\) horas (promedio de horas que a un panel solar le llega luz). Por otro lado, el consumo de energía total anual en Chile es de \\(72.000 \\text{ [GWh]}\\). Si Santiago de Chile tiene una superficie de \\(700 \\text{ [km}^2\\text{]}\\) ¿Qué fracción de esta ciudad deberíamos cubrir con estos paneles solares para satisfacer el consumo eléctrico anual de todo Chile? (Para el cálculo considere que \\(1 \\text{ [día]}\\) tiene \\(10 \\text{ [h]}\\) de luz; \\(1 \\text{ [mes]}\\) = \\(30 \\text{ [día]}\\); \\(1 \\text{ [año]}\\)= \\(12 \\text{ [mes]}\\))",
+    "options": [
+      {
+        "text": "1/7"
+      },
+      {
+        "text": "1/14"
+      },
+      {
+        "text": "1/21"
+      },
+      {
+        "text": "1/28"
+      }
+    ],
+    "correct": 0,
+    "explanation": "1.  **Energía solar recibida por m² al año**: \\(E_{\\text{recibida}} = 1000 \\text{ [W/m}^2\\text{]} \\times 10 \\text{ [h/día]} \\times 30 \\text{ [días/mes]} \\times 12 \\text{ [meses/año]}\\). \\(E_{\\text{recibida}} = 1000 \\text{ [W/m}^2\\text{]} \\times (10 \\times 30 \\times 12) \\text{ [h/año]}\\). \\(E_{\\text{recibida}} = 1000 \\text{ [W/m}^2\\text{]} \\times 3600 \\text{ [h/año]} = 3.600.000 \\text{ [Wh/m}^2\\text{/año]} = 3,6 \\text{ [MWh/m}^2\\text{/año]}\\). 2.  **Energía producida por panel solar por m² al año**: \\(E_{\\text{producida}} = E_{\\text{recibida}} \\times \\text{eficiencia} = 3,6 \\text{ [MWh/m}^2\\text{/año]} \\times 0,20\\). \\(E_{\\text{producida}} = 0,72 \\text{ [MWh/m}^2\\text{/año]}\\). 3.  **Consumo anual en Chile**: \\(72.000 \\text{ [GWh]} = 72.000 \\times 10^3 \\text{ [MWh]} = 7,2 \\times 10^7 \\text{ [MWh]}\\). 4.  **Área de paneles necesaria**: \\(A_{\\text{necesaria}} = \\frac{\\text{Consumo anual}}{\\text{Energía producida por m}^2} = \\frac{7,2 \\times 10^7 \\text{ [MWh]}}{0,72 \\text{ [MWh/m}^2\\text{/año]}} = 1 \\times 10^8 \\text{ [m}^2\\text{]}\\). Convertir a km²: \\(1 \\times 10^8 \\text{ [m}^2\\text{]} = 100 \\text{ [km}^2\\text{]}\\). 5.  **Fracción de Santiago**: Superficie de Santiago: \\(700 \\text{ [km}^2\\text{]}\\). \\(\\text{Fracción} = \\frac{A_{\\text{necesaria}}}{\\text{Superficie Santiago}} = \\frac{100 \\text{ [km}^2\\text{]}}{700 \\text{ [km}^2\\text{]}} = \\frac{1}{7}\\).",
+    "sourceFileName": "Text Input",
+    "originalQuestionNumber": "10",
+    "internalId": "q-1757276341357-0.1175218575501954",
+    "id": "q-ai-cat-1757276341357-3-0"
+  }
+];
+        const categories = [
+  {
+    "id": "ai-cat-1757276341357-0",
+    "title": "Principios Fundamentales de Electricidad y Magnetismo",
+    "description": "Esta sección profundiza en los fundamentos de la <strong>electricidad y el magnetismo</strong> esenciales para entender cómo se genera la energía eléctrica.<p>Los puntos clave incluyen:</p><ul><li>El <strong>generador eléctrico</strong>: Dispositivo que convierte la energía mecánica en eléctrica, basándose en la <strong>inducción electromagnética</strong>.</li><li>La <strong>Ley de Inducción de Faraday</strong>: Establece que un cambio en el <strong>flujo magnético</strong> (\\(\\Phi_B\\)) a través de un circuito induce una fuerza electromotriz (FEM) y, por ende, una corriente. La rapidez de este cambio (\\(\\frac{d\\Phi_B}{dt}\\)) determina la magnitud de la FEM inducida (\\(\\mathcal{E} = -N \\frac{d\\Phi_B}{dt}\\)).</li><li>El <strong>movimiento relativo</strong> entre un conductor (como una bobina) y un imán es crucial para generar corriente inducida.</li><li>La mayoría de las centrales de generación producen <strong>corriente alterna (CA)</strong>, ya que es más eficiente para la transmisión a largas distancias y facilita el uso de transformadores.</li></ul>",
+    "summaryKey": "ai-cat-1757276341357-0",
+    "problem_ids": [
+      "q-ai-cat-1757276341357-0-0",
+      "q-ai-cat-1757276341357-0-1",
+      "q-ai-cat-1757276341357-0-2",
+      "q-ai-cat-1757276341357-0-3",
+      "q-ai-cat-1757276341357-0-4",
+      "q-ai-cat-1757276341357-0-5"
+    ]
+  },
+  {
+    "id": "ai-cat-1757276341357-1",
+    "title": "Fuentes de Energía y Métodos de Generación",
+    "description": "Esta sección explora las diversas <strong>fuentes de energía</strong> y los <strong>métodos de generación</strong> de electricidad.<p>Conceptos fundamentales:</p><ul><li><strong>Fuentes renovables</strong>: Como la hidroeléctrica y la eólica, utilizan recursos que se reponen naturalmente.</li><li><strong>Fuentes no renovables</strong>: Como los combustibles fósiles (carbón, gas natural, petróleo) y la energía nuclear, utilizan recursos finitos.</li><li><strong>Centrales térmicas</strong>: Aquellas que producen calor para generar vapor que impulsa turbinas. Esto incluye las <strong>nucleares</strong> (por <strong>fisión nuclear</strong>) y las <strong>termoeléctricas convencionales</strong> (por combustión de fósiles).</li><li><strong>Centrales fotovoltaicas</strong>: Convierten directamente la luz solar en electricidad a través del <strong>efecto fotovoltaico</strong> en materiales <strong>semiconductores</strong> (como el silicio), sin necesidad de generadores electromecánicos.</li><li>La <strong>inducción electromagnética</strong> es el principio de funcionamiento de la mayoría de las centrales (nucleares, eólicas, hidroeléctricas, termoeléctricas) que utilizan turbinas y generadores. Las fotovoltaicas son una excepción.</li></ul>",
+    "summaryKey": "ai-cat-1757276341357-1",
+    "problem_ids": [
+      "q-ai-cat-1757276341357-1-0",
+      "q-ai-cat-1757276341357-1-1",
+      "q-ai-cat-1757276341357-1-2",
+      "q-ai-cat-1757276341357-1-3",
+      "q-ai-cat-1757276341357-1-4",
+      "q-ai-cat-1757276341357-1-5"
+    ]
+  },
+  {
+    "id": "ai-cat-1757276341357-2",
+    "title": "Análisis e Interpretación de Sistemas Energéticos",
+    "description": "Esta sección se enfoca en la <strong>interpretación de datos</strong> y la <strong>comprensión experimental</strong> en el contexto de los sistemas energéticos.<p>Se abordan habilidades como:</p><ul><li><strong>Análisis de porcentajes</strong>: Calcular la proporción de generación de energía a partir de datos (ej. un gráfico circular) para identificar contribuciones de diferentes fuentes (renovables vs. no renovables).</li><li><strong>Identificación de variables en un estudio científico</strong>:<ul><li><strong>Variable independiente</strong>: La que se manipula o cambia intencionalmente (la 'causa').</li><li><strong>Variable dependiente</strong>: La que se observa y mide, y que cambia como resultado de la manipulación de la variable independiente (el 'efecto').</li><li><strong>Variable controlada</strong>: Aquella que se mantiene constante para asegurar que los resultados se deben únicamente a la variable independiente y no a otros factores.</li></ul></li></ul><p>Estas habilidades son cruciales para evaluar la sostenibilidad y el impacto de distintas tecnologías energéticas.</p>",
+    "summaryKey": "ai-cat-1757276341357-2",
+    "problem_ids": [
+      "q-ai-cat-1757276341357-2-0",
+      "q-ai-cat-1757276341357-2-1"
+    ]
+  },
+  {
+    "id": "ai-cat-1757276341357-3",
+    "title": "Análisis Cuantitativo Avanzado de Energía",
+    "description": "Esta sección presenta un <strong>problema cuantitativo avanzado</strong> que integra múltiples conceptos para resolver un escenario energético del mundo real.<p>Para abordar este tipo de problema, es fundamental:</p><ul><li>Comprender la relación entre <strong>potencia</strong> (\\(P\\)), <strong>energía</strong> (\\(E\\)) y <strong>tiempo</strong> (\\(t\\)): \\(E = P \\times t\\).</li><li>Aplicar el concepto de <strong>eficiencia</strong> (\\(\\eta\\)): La fracción de energía de entrada que se convierte en energía útil de salida. Por ejemplo, la energía generada por un panel solar es la energía incidente multiplicada por su eficiencia.</li><li>Realizar <strong>conversiones de unidades</strong> de manera precisa (ej. \\(\\text{W/m}^2\\), \\(\\text{Wh}\\), \\(\\text{MWh}\\), \\(\\text{GWh}\\), \\(\\text{m}^2\\), \\(\\text{km}^2\\)). Recordar que \\(1 \\text{ GW} = 10^3 \\text{ MW} = 10^6 \\text{ kW} = 10^9 \\text{ W}\\).</li><li>Estructurar el problema en pasos lógicos, calculando primero la energía producida por unidad de área y tiempo, luego la energía total necesaria y finalmente el área requerida.</li></ul><p>Este ejercicio evalúa la capacidad de aplicar conocimientos teóricos a cálculos prácticos en ingeniería energética.</p>",
+    "summaryKey": "ai-cat-1757276341357-3",
+    "problem_ids": [
+      "q-ai-cat-1757276341357-3-0"
+    ]
+  }
+];
+
+        const problemsById = {};
+        allProblemsData.forEach(p => { problemsById[p.id] = p; });
+        
+        let currentQuizProblems = [];
+        let currentCategory = null;
+        let completedCategories = JSON.parse(localStorage.getItem('completedQuizCategories')) || {};
+        let currentProblemIndex = 0;
+        let score = 0;
+        
+        const categorySelectionScreen = document.getElementById('category-selection-screen');
+        const categoryListEl = document.getElementById('category-list');
+        const overallProgressContainer = document.getElementById('overall-progress-container');
+        const overallScoreEl = document.getElementById('overall-score');
+        const showFinalResultsBtn = document.getElementById('show-final-results-btn');
+        const quizWrapperEl = document.getElementById('quiz-wrapper');
+        const summaryContainerEl = document.getElementById('summary-container');
+        const summaryContinueBtn = document.getElementById('summary-continue-btn');
+        const quizContainerEl = document.getElementById('quiz-container');
+        const headerEl = document.getElementById('problem-header');
+        const questionEl = document.getElementById('question-container');
+        const graphEl = document.getElementById('graph-container');
+        const optionsEl = document.getElementById('options-container');
+        const feedbackEl = document.getElementById('feedback-container');
+        const nextButton = document.getElementById('next-button');
+        const progressBar = document.getElementById('progress-bar');
+        const scoreCounterEl = document.getElementById('score-counter');
+        const finalScreenEl = document.getElementById('final-screen');
+        const backToMenuBtn = document.getElementById('back-to-menu-btn');
+
+        function renderCategoryScreen() {
+            categoryListEl.innerHTML = '';
+            let totalCompleted = 0;
+            let totalPossibleScore = 0;
+            let totalUserScore = 0;
+
+            categories.forEach(cat => {
+                const li = document.createElement('li');
+                li.className = 'category-item';
+                li.dataset.categoryId = cat.id;
+                
+                const catProgress = completedCategories[cat.id];
+                let progressHTML = '';
+                if(catProgress) {
+                    li.classList.add('completed');
+                    if (catProgress.total > 0) {
+                        progressHTML = `<div class="progress-info">Completado: ${catProgress.score}/${catProgress.total}</div>`;
+                    }
+                    totalCompleted++;
+                    totalUserScore += catProgress.score;
+                    totalPossibleScore += cat.problem_ids.length;
+                }
+
+                li.innerHTML = `<h3>${cat.title}</h3><p>${cat.description.replace(/<[^>]*>?/gm, '').substring(0, 100)}...</p>${progressHTML}`;
+                li.onclick = () => {
+                    if (!li.classList.contains('completed')) {
+                        startCategory(cat.id);
+                    }
+                };
+                categoryListEl.appendChild(li);
+            });
+
+            if (Object.keys(completedCategories).length > 0) {
+                overallProgressContainer.classList.remove('hidden');
+                overallScoreEl.textContent = `Puntaje total: ${totalUserScore} de ${totalPossibleScore} correctas. Secciones completadas: ${totalCompleted} de ${categories.length}.`;
+            } else {
+                 overallProgressContainer.classList.add('hidden');
+            }
+
+            if (totalCompleted === categories.length && categories.length > 0) {
+                showFinalResultsBtn.classList.remove('hidden');
+            } else {
+                showFinalResultsBtn.classList.add('hidden');
+            }
+
+            quizWrapperEl.classList.add('hidden');
+            categorySelectionScreen.classList.remove('hidden');
+        }
+
+        function startCategory(categoryId) {
+            currentCategory = categories.find(c => c.id === categoryId);
+            if (!currentCategory) return;
+            
+            categorySelectionScreen.classList.add('hidden');
+            quizWrapperEl.classList.remove('hidden');
+
+            currentQuizProblems = currentCategory.problem_ids.map(id => problemsById[id]);
+            currentProblemIndex = 0;
+            score = 0;
+            
+            showSummary(currentCategory.id);
+        }
+
+        function showSummary(summaryKey) {
+            const summary = summaries[summaryKey];
+            if (!summary) {
+                 summaryContinueBtn.onclick(); return;
+            }
+            
+            const summaryTitleEl = document.getElementById('summary-title');
+            const keyConceptsEl = document.getElementById('summary-key-concepts');
+            const tipsListEl = document.getElementById('summary-tips-list');
+    
+            summaryTitleEl.textContent = `Preparación para: ${summary.title}`;
+            keyConceptsEl.innerHTML = summary.key_concepts_html;
+            
+            tipsListEl.innerHTML = '';
+            summary.tips.forEach(tip => {
+                const li = document.createElement('li');
+                li.textContent = tip;
+                tipsListEl.appendChild(li);
+            });
+            
+            renderMath();
+            quizContainerEl.classList.add('hidden');
+            finalScreenEl.classList.add('hidden');
+            summaryContainerEl.classList.remove('hidden');
+        }
+
+        summaryContinueBtn.onclick = () => {
+            summaryContainerEl.classList.add('hidden');
+            if (currentQuizProblems && currentQuizProblems.length > 0) {
+                quizContainerEl.classList.remove('hidden');
+                renderProblem(currentProblemIndex);
+            } else {
+                endOfCategory();
+            }
+        };
+        
+        function renderProblem(index) {
+            optionsEl.innerHTML = '';
+            feedbackEl.style.display = 'none';
+            nextButton.classList.remove('visible');
+            graphEl.innerHTML = '';
+            optionsEl.className = '';
+
+            const problem = currentQuizProblems[index];
+            if (!problem) {
+                console.error("Could not find problem for index:", index, "in category:", currentCategory.title);
+                questionEl.innerHTML = "Error: No se pudo cargar la pregunta. Verifique que los datos sean correctos.";
+                return;
+            }
+
+            headerEl.textContent = `Pregunta ${index + 1} de ${currentQuizProblems.length}`;
+            questionEl.innerHTML = problem.text;
+            progressBar.style.width = `${((index) / currentQuizProblems.length) * 100}%`;
+            scoreCounterEl.textContent = `✅ Puntos: ${score}`;
+            
+            if (problem.diagram) {
+                graphEl.style.display = 'block';
+                graphEl.innerHTML = renderDiagram(problem.diagram);
+            } else {
+                graphEl.style.display = 'none';
+            }
+            
+            const optionsHaveDiagrams = problem.options.some(opt => opt.diagram);
+
+            if (optionsHaveDiagrams) {
+                 optionsEl.className = 'options-grid-with-graphs';
+                 problem.options.forEach((opt, i) => createOptionBlock(opt, i));
+            } else {
+                 problem.options.forEach((opt, i) => createOptionButton(opt, i));
+            }
+            renderMath();
+        }
+        
+        function createOptionButton(option, index) {
+            const button = document.createElement('button');
+            button.className = 'option-button';
+            button.dataset.index = index;
+            button.innerHTML = `<span class="label">${String.fromCharCode(65 + index)})</span> <span class="value">${option.text || ''}</span>`;
+            button.onclick = handleOptionClick;
+            optionsEl.appendChild(button);
+        }
+        
+        function createOptionBlock(option, index) {
+            const optionBlock = document.createElement('div');
+            optionBlock.className = 'option-block-graph';
+            optionBlock.dataset.index = index;
+            optionBlock.onclick = handleOptionClick;
+            let diagramHTML = option.diagram ? `<div class="option-graph-canvas-container">${renderDiagram(option.diagram)}</div>` : '';
+            optionBlock.innerHTML = `<div class="label">${String.fromCharCode(65 + index)}) ${option.text || ''}</div> ${diagramHTML}`;
+            optionsEl.appendChild(optionBlock);
+        }
+
+        function handleOptionClick(event) {
+            const problem = currentQuizProblems[currentProblemIndex];
+            const selectedIndex = parseInt(event.currentTarget.dataset.index, 10);
+            const correctIndex = problem.correct;
+            
+            const correctButton = document.querySelector(`[data-index="${correctIndex}"]`);
+            if (correctButton) correctButton.classList.add('correct');
+            
+            let isAnswerCorrect = false;
+            const selectedButton = event.currentTarget;
+            if (selectedIndex === correctIndex) {
+                score++;
+                isAnswerCorrect = true;
+            } else {
+                selectedButton.classList.add('incorrect');
+            }
+            
+            scoreCounterEl.textContent = `✅ Puntos: ${score}`;
+            document.querySelectorAll('.option-button, .option-block-graph').forEach(btn => { btn.classList.add('disabled'); btn.onclick = null; });
+            progressBar.style.width = `${((currentProblemIndex + 1) / currentQuizProblems.length) * 100}%`;
+            
+            feedbackEl.className = isAnswerCorrect ? 'feedback-container correct' : 'feedback-container incorrect';
+            const feedbackTitle = isAnswerCorrect ? `<div id="feedback-title">${icons.check} Correcto</div>` : `<div id="feedback-title">${icons.x} Incorrecto</div>`;
+            feedbackEl.innerHTML = `${feedbackTitle}${problem.explanation}`;
+            
+            renderMath();
+            feedbackEl.style.display = 'block';
+            if (currentProblemIndex < currentQuizProblems.length - 1) { nextButton.textContent = 'Siguiente →'; } 
+            else { nextButton.textContent = 'Finalizar Sección'; }
+            nextButton.classList.add('visible');
+        }
+
+        nextButton.onclick = () => {
+            currentProblemIndex++;
+            if (currentProblemIndex < currentQuizProblems.length) {
+                renderProblem(currentProblemIndex);
+            } else {
+                endOfCategory();
+            }
+        };
+        
+        function endOfCategory() {
+            completedCategories[currentCategory.id] = {
+                score: score,
+                total: currentQuizProblems.length
+            };
+            localStorage.setItem('completedQuizCategories', JSON.stringify(completedCategories));
+            
+            quizContainerEl.classList.add('hidden');
+            finalScreenEl.classList.remove('hidden');
+
+            const percentage = currentQuizProblems.length > 0 ? Math.round((score / currentQuizProblems.length) * 100) : 100;
+            document.getElementById('final-title').textContent = `Sección Completada: ${currentCategory.title}`;
+            document.getElementById('final-message').textContent = currentQuizProblems.length > 0 ? `¡Gran trabajo! Has completado esta sección.` : `¡Concepto explorado! Ahora puedes continuar con la siguiente sección.`;
+            document.getElementById('final-score').textContent = currentQuizProblems.length > 0 ? `${score} / ${currentQuizProblems.length}` : '✔';
+            const finalPercentageEl = document.getElementById('final-percentage');
+            if (currentQuizProblems.length > 0) {
+                finalPercentageEl.textContent = `(${percentage}%)`;
+                finalPercentageEl.style.color = percentage >= 60 ? 'var(--success-color)' : 'var(--danger-color)';
+            } else {
+                finalPercentageEl.textContent = '';
+            }
+            backToMenuBtn.textContent = 'Volver al Menú';
+            backToMenuBtn.onclick = () => {
+                finalScreenEl.classList.add('hidden');
+                renderCategoryScreen();
+            };
+        }
+        
+        showFinalResultsBtn.onclick = () => {
+            categorySelectionScreen.classList.add('hidden');
+            quizWrapperEl.classList.remove('hidden');
+
+            summaryContainerEl.classList.add('hidden');
+            quizContainerEl.classList.add('hidden');
+            finalScreenEl.classList.remove('hidden');
+
+            let totalScore = 0;
+            let totalProblems = 0;
+            Object.values(completedCategories).forEach(cat => {
+                totalScore += cat.score;
+                if (cat.total > 0) {
+                    totalProblems += cat.total;
+                }
+            });
+
+            const percentage = totalProblems > 0 ? Math.round((totalScore / totalProblems) * 100) : 0;
+            document.getElementById('final-title').textContent = '¡Resumen Final del Desafío!';
+            document.getElementById('final-message').textContent = '¡Felicidades! Has completado todos los temas. Este es tu rendimiento general.';
+            document.getElementById('final-score').textContent = `${totalScore} / ${totalProblems}`;
+            const finalPercentageEl = document.getElementById('final-percentage');
+            finalPercentageEl.textContent = `(${percentage}%)`;
+            finalPercentageEl.style.color = percentage >= 60 ? 'var(--success-color)' : 'var(--danger-color)';
+            
+            backToMenuBtn.textContent = 'Reiniciar Desafío';
+            backToMenuBtn.onclick = () => {
+                localStorage.removeItem('completedQuizCategories');
+                window.location.reload();
+            };
+        };
+        
+        renderCategoryScreen();
+        renderMath();
+    });
+    </script>
+</body>
+</html>
+  
